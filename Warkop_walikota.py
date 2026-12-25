@@ -299,3 +299,102 @@ class PuputPanel:
             berkas.write(teks)
         print("\n" + teks + ">> Tersimpan di laporan_warkop_walikota.txt")
 
+
+# ================= PROGRAM UTAMA (SYAHRIR) =================
+class SyahrirKasirApp:
+    def __init__(self):
+        self.katalog = SyahrirMenuLinkedList()
+        self.keranjang = SyahrirUndoStack()
+        self.puput = PuputPanel()
+        self.nomor = 1
+        self.katalog.syahrir_tambah_menu(104, "Kopi Susu Gula Aren", "Minuman", 15000, 10)
+        self.katalog.syahrir_tambah_menu(102, "Es Teh Tarik", "Minuman", 12000, 8)
+        self.katalog.syahrir_tambah_menu(107, "Pisang Epe Cokelat Keju", "Makanan", 18000, 5)
+        self.katalog.syahrir_tambah_menu(101, "Jalangkote (isi 3)", "Makanan", 10000, 2)
+
+    def syahrir_tambah_item(self):
+        self.katalog.syahrir_tampilkan_katalog()
+        node = self.katalog.syahrir_cari_menu(syahrir_angka("Kode menu : "))
+        qty = syahrir_angka("Jumlah    : ")
+        if node is None or qty <= 0:
+            print("Kode/jumlah tidak valid.")
+        elif not self.katalog.syahrir_kurangi_stok(node.kode, qty):
+            print("Stok tidak cukup. Sisa: " + str(node.stok))
+        else:
+            self.keranjang.syahrir_push(node.kode, node.nama, node.harga, qty)
+            print("Ditambahkan: " + str(qty) + "x " + node.nama)
+
+    def syahrir_undo(self):
+        item = self.keranjang.syahrir_pop()
+        if item is None:
+            print("Keranjang kosong.")
+        else:
+            self.katalog.syahrir_restock_menu(item.kode, item.qty)
+            print("UNDO: " + str(item.qty) + "x " + item.nama + " dibatalkan, stok kembali.")
+
+    def syahrir_bayar(self):
+        antrean = self.puput.antrean
+        total = self.keranjang.syahrir_hitung("total")
+        if total == 0:
+            print("Keranjang kosong.")
+            return
+        if antrean.jumlah == antrean.kapasitas:
+            print("Antrean dapur PENUH (maks 5). Proses dulu lewat menu 7.")
+            return
+        print("\n" + self.keranjang.syahrir_teks_item() + "Total: " + syahrir_rp(total))
+        nama = input("Nama pelanggan: ").strip()
+        bayar = syahrir_angka("Uang dibayar: ")
+        if bayar < total:
+            print("Uang kurang. Pembayaran dibatalkan.")
+            return
+        t = PuputTransaksi(self.nomor, nama if nama != "" else "Pelanggan " + str(self.nomor), total,
+                           self.keranjang.syahrir_hitung("porsi"), self.keranjang.syahrir_teks_item(), bayar)
+        antrean.puput_enqueue(t)
+        self.puput.riwayat.puput_tambah_struk(t)
+        self.syahrir_kosongkan(False)
+        self.nomor = self.nomor + 1
+        self.puput.puput_cetak_struk(t)
+
+    def syahrir_kosongkan(self, kembalikan_stok):
+        while self.keranjang.top is not None:
+            item = self.keranjang.syahrir_pop()
+            if kembalikan_stok:
+                self.katalog.syahrir_restock_menu(item.kode, item.qty)
+
+    def syahrir_jalankan(self):
+        while True:
+            print("\n=== KASIR WARKOP WALIKOTA (KELOMPOK 4) ===")
+            print("1.Katalog 2.Menu termahal(Merge Sort) 3.Tambah item 4.Undo 5.Keranjang")
+            print("6.Bayar 7.Antrean dapur 8.Riwayat struk 9.Restock 0.TUTUP KASIR")
+            pilih = input("Pilih: ").strip()
+            if pilih == "1":
+                self.katalog.syahrir_tampilkan_katalog()
+            elif pilih == "2":     # urut langsung pada node katalog (relink pointer)
+                self.katalog.head = self.puput.sorter.puput_merge_sort(self.katalog.head, "menu")
+                self.katalog.syahrir_tampilkan_katalog()
+            elif pilih == "3":
+                self.syahrir_tambah_item()
+            elif pilih == "4":
+                self.syahrir_undo()
+            elif pilih == "5":
+                print("\n" + self.keranjang.syahrir_teks_item() + "Total: " + syahrir_rp(self.keranjang.syahrir_hitung("total")))
+            elif pilih == "6":
+                self.syahrir_bayar()
+            elif pilih == "7":
+                self.puput.puput_menu_antrean()
+            elif pilih == "8":
+                self.puput.puput_menu_riwayat()
+            elif pilih == "9":
+                ok = self.katalog.syahrir_restock_menu(syahrir_angka("Kode menu : "), syahrir_angka("Tambah stok: "))
+                print("Restock berhasil." if ok else "Kode tidak ditemukan.")
+            elif pilih == "0":
+                self.syahrir_kosongkan(True)       # keranjang belum dibayar dibatalkan
+                self.puput.puput_simpan_laporan()
+                return
+
+
+def syahrir_main():
+    SyahrirKasirApp().syahrir_jalankan()
+
+if __name__ == "__main__":
+    syahrir_main()
