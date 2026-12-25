@@ -124,3 +124,178 @@ class SyahrirUndoStack:
             bantu = bantu.next
         return hasil
 
+# ================= DATA TRANSAKSI (PUPUT) =================
+class PuputTransaksi:
+    def __init__(self, nomor, pelanggan, total, porsi, ringkasan, bayar):
+        self.nomor, self.pelanggan, self.total = nomor, pelanggan, total
+        self.porsi, self.ringkasan, self.bayar = porsi, ringkasan, bayar
+
+
+# ================= MODUL 2 (PUPUT): CIRCULAR QUEUE, KAPASITAS 5 =================
+class PuputCircularQueue:
+    def __init__(self, kapasitas=5):
+        self.kapasitas = kapasitas
+        self.data = [None] * kapasitas
+        self.front = 0
+        self.rear = -1
+        self.jumlah = 0
+
+    def puput_enqueue(self, transaksi):
+        if self.jumlah == self.kapasitas:
+            return False
+        self.rear = (self.rear + 1) % self.kapasitas
+        self.data[self.rear] = transaksi
+        self.jumlah = self.jumlah + 1
+        return True
+
+    def puput_dequeue(self):
+        if self.jumlah == 0:
+            return None
+        item = self.data[self.front]
+        self.data[self.front] = None
+        self.front = (self.front + 1) % self.kapasitas
+        self.jumlah = self.jumlah - 1
+        return item
+
+    def puput_peek(self):
+        return self.data[self.front] if self.jumlah > 0 else None
+
+    def puput_tampilkan_antrean(self):
+        print("\nANTREAN DAPUR " + str(self.jumlah) + "/" + str(self.kapasitas) +
+              " | front=" + str(self.front) + " rear=" + str(self.rear))
+        for i in range(self.kapasitas):
+            t = self.data[i]
+            print("  slot[" + str(i) + "] " + ("(kosong)" if t is None else
+                  "#" + str(t.nomor) + " " + t.pelanggan + " - " + str(t.porsi) + " porsi"))
+
+
+# ================= MODUL 3B (PUPUT): DOUBLY LINKED LIST =================
+class PuputStrukNode:
+    def __init__(self, data):
+        self.data = data
+        self.prev = None
+        self.next = None
+
+class PuputRiwayatDLL:
+    def __init__(self):
+        self.head = None
+        self.tail = None
+        self.saat_ini = None
+
+    def puput_tambah_struk(self, transaksi):
+        baru = PuputStrukNode(transaksi)
+        if self.head is None:
+            self.head = baru
+        else:
+            baru.prev = self.tail
+            self.tail.next = baru
+        self.tail = baru
+        self.saat_ini = baru
+
+    def puput_geser(self, arah):
+        # arah 1 = maju (next), selain itu mundur (prev)
+        tujuan = self.saat_ini.next if arah == 1 else self.saat_ini.prev
+        if tujuan is None:
+            return False
+        self.saat_ini = tujuan
+        return True
+
+
+# ================= MODUL 4 (PUPUT): MERGE SORT MANUAL =================
+class PuputOmzetNode:
+    def __init__(self, transaksi):
+        self.transaksi = transaksi
+        self.next = None
+
+class PuputMergeSort:
+    def puput_kunci(self, node, mode):
+        return node.harga if mode == "menu" else node.transaksi.total
+
+    def puput_gabung(self, a, b, mode):
+        awal = PuputOmzetNode(None)          # node bantu
+        ekor = awal
+        while a is not None and b is not None:
+            if self.puput_kunci(a, mode) <= self.puput_kunci(b, mode):   # Descending
+                ekor.next = a
+                a = a.next
+            else:
+                ekor.next = b
+                b = b.next
+            ekor = ekor.next
+        ekor.next = a if a is not None else b
+        return awal.next
+
+    def puput_merge_sort(self, head, mode):
+        if head is None or head.next is None:
+            return head
+        lambat, cepat = head, head.next
+        while cepat is not None and cepat.next is not None:   # cari tengah
+            lambat = lambat.next
+            cepat = cepat.next.next
+        kanan = lambat.next
+        lambat.next = None                                     # belah list
+        return self.puput_gabung(self.puput_merge_sort(head, mode),
+                                 self.puput_merge_sort(kanan, mode), mode)
+
+
+# ================= PANEL DAPUR, RIWAYAT & LAPORAN (PUPUT) =================
+class PuputPanel:
+    def __init__(self):
+        self.antrean = PuputCircularQueue(5)
+        self.riwayat = PuputRiwayatDLL()
+        self.sorter = PuputMergeSort()
+
+    def puput_cetak_struk(self, t):
+        print("\n=== STRUK #" + str(t.nomor) + " | " + t.pelanggan + " ===\n" + t.ringkasan +
+              "Total " + syahrir_rp(t.total) + " | Bayar " + syahrir_rp(t.bayar) +
+              " | Kembali " + syahrir_rp(t.bayar - t.total))
+
+    def puput_menu_antrean(self):
+        pilih = input("[1] Tampilkan [2] Peek [3] Proses/Dequeue: ").strip()
+        if pilih == "1":
+            self.antrean.puput_tampilkan_antrean()
+        elif pilih == "2":
+            depan = self.antrean.puput_peek()
+            print("Antrean kosong." if depan is None else "Terdepan: #" + str(depan.nomor) + " " + depan.pelanggan)
+        elif pilih == "3":
+            selesai = self.antrean.puput_dequeue()
+            print("Antrean kosong." if selesai is None else "Pesanan #" + str(selesai.nomor) + " selesai.")
+
+    def puput_menu_riwayat(self):
+        while self.riwayat.saat_ini is not None:
+            self.puput_cetak_struk(self.riwayat.saat_ini.data)
+            pilih = input("[P] Mundur  [N] Maju  [K] Kembali: ").strip().upper()
+            if pilih == "K":
+                return
+            if pilih in ("P", "N") and not self.riwayat.puput_geser(1 if pilih == "N" else 0):
+                print("Sudah di ujung riwayat.")
+        print("Belum ada struk lunas.")
+
+    def puput_simpan_laporan(self):
+        awal = None
+        akhir = None
+        bantu = self.riwayat.head
+        while bantu is not None:                 # salin transaksi ke list yang diurutkan
+            baru = PuputOmzetNode(bantu.data)
+            if awal is None:
+                awal = baru
+            else:
+                akhir.next = baru
+            akhir = baru
+            bantu = bantu.next
+        urut = self.sorter.puput_merge_sort(awal, "omzet")
+        teks = "LAPORAN WARKOP WALIKOTA - Omzet Terbesar (Merge Sort)\n" + "=" * 50 + "\n"
+        omzet = 0
+        rank = 1
+        while urut is not None:
+            t = urut.transaksi
+            teks = teks + str(rank) + ". #" + str(t.nomor) + " " + t.pelanggan + " | " + \
+                syahrir_rp(t.total) + " | " + str(t.porsi) + " porsi\n" + t.ringkasan
+            omzet = omzet + t.total
+            rank = rank + 1
+            urut = urut.next
+        teks = teks + "=" * 50 + "\nTransaksi: " + str(rank - 1) + " | TOTAL OMZET: " + syahrir_rp(omzet) + "\n"
+        with open("laporan_warkop_walikota.txt", "w", encoding="utf-8") as berkas:
+            berkas.write(teks)
+        print("\n" + teks + ">> Tersimpan di laporan_warkop_walikota.txt")
+
